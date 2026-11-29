@@ -210,6 +210,7 @@
   document.getElementById("shadin-demo-style")?.remove();
   document.getElementById('qx-profit-line-style')?.remove();
   document.getElementById('qx-leaderboard-styles')?.remove();
+  document.querySelectorAll('.qx-custom-user-row, .qx-custom-trader-popover').forEach(el => el.remove());
 
   // --- 3B. LIVE & DEMO ACCOUNT BALANCE SYNC HELPER ---
   const DEMO_STORAGE_KEY = 'qx_0x_panel_config_v2';
@@ -416,7 +417,7 @@
       const m = (raw || '').match(/\$\s*([\d,\s\u00a0]+(?:\.\d+)?)/);
       if (m) {
         const val = parseFloat(m[1].replace(/[\s\u00a0,]/g, ''));
-        if (Number.isFinite(val) && val > 0 && val < 100000000) return val;
+        if (Number.isFinite(val) && val >= 0 && val < 100000000) return val;
       }
     }
 
@@ -430,13 +431,13 @@
       const match = text.match(/\$\s*([\d,\s\u00a0]+(?:\.\d+)?)/);
       if (!match) continue;
       const num = parseFloat(match[1].replace(/[\s\u00a0,]/g, ''));
-      if (Number.isFinite(num) && num > 0 && num < 100000000) {
+      if (Number.isFinite(num) && num >= 0 && num < 100000000) {
         return num;
       }
     }
 
     const fallback = getBalance();
-    return Number.isFinite(fallback) && fallback > 0 ? fallback : null;
+    return Number.isFinite(fallback) && fallback >= 0 ? fallback : null;
   }
 
   function syncLiveBalanceWithDropdown() {
@@ -739,7 +740,7 @@
   `;
   document.head.appendChild(style);
 
-  // --- 7. LEADERBOARD SYSTEM (REAL FLAGS PRESERVED, LOSS/PROFIT, RANK SHIFTER & POPOVER) ---
+  // --- 7. LEADERBOARD SYSTEM (CARD ONLY - PUBLIC LIST UNTOUCHED & INSTANT FAST TRADE SYNC) ---
   const LB_STORAGE_KEYS = [
       'leaderboardName',
       'lastLeaderboardName',
@@ -775,10 +776,6 @@
       customAvatar: ''
   };
 
-  const DEFAULT_USER_AVATAR_SVG =
-      'data:image/svg+xml;base64,' +
-      btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#ffffff"/><circle cx="12" cy="9" r="4" fill="#0099ff"/><path d="M5 20c0-3.5 3.1-6 7-6s7 2.5 7 6" fill="#0099ff"/></svg>');
-
   function scrubLeaderboardFromLocalStorage() {
       try {
           LB_STORAGE_KEYS.forEach(k => localStorage.removeItem(k));
@@ -793,209 +790,32 @@
       return (Number.isFinite(n) && n >= 0 && n < 100000000) ? n : null;
   }
 
-  function escapeHtml(str) {
-      return String(str ?? '')
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;');
-  }
-
-  function getUserAvatarUrl() {
-      const memAvatar = typeof LB_MEM_STATE.profilePhotoUrl === 'string' ? LB_MEM_STATE.profilePhotoUrl.trim() : '';
-      if (memAvatar) return memAvatar;
-      if (window.qxCustomAvatar && typeof window.qxCustomAvatar === 'string' && window.qxCustomAvatar.trim()) {
-          return window.qxCustomAvatar.trim();
-      }
-      if (lbConfig.customAvatar && typeof lbConfig.customAvatar === 'string' && lbConfig.customAvatar.trim()) {
-          return lbConfig.customAvatar.trim();
-      }
-      return DEFAULT_USER_AVATAR_SVG;
-  }
-
-  function cleanupForcedFlagElements() {
-      document.querySelectorAll('.qx-card-flag-circle, .qx-row-flag-circle, .qx-leaderboard-flag').forEach(el => el.remove());
-      document.querySelectorAll('.qx-hide-orig-el').forEach(el => {
-          if (el.matches('svg, img, [class*="flag"]')) {
-              el.classList.remove('qx-hide-orig-el');
-          }
-      });
-  }
-
   const lbStyleEl = document.createElement('style');
   lbStyleEl.id = 'qx-leaderboard-styles';
   lbStyleEl.textContent = `
-      .qx-hide-orig-el, .qx-hide-medal-el {
-          display: none !important; visibility: hidden !important; width: 0 !important; height: 0 !important;
-          max-width: 0 !important; max-height: 0 !important; opacity: 0 !important; position: absolute !important;
-          pointer-events: none !important;
-      }
-      .qx-pair-host, .qx-pair-host::before, .qx-pair-host::after,
-      .qx-flag-avatar-pair, .qx-flag-avatar-pair::before, .qx-flag-avatar-pair::after {
-          background: transparent !important;
-          background-color: transparent !important;
-          background-image: none !important;
-          border: none !important;
-          box-shadow: none !important;
-          outline: none !important;
-          border-radius: 0 !important;
-      }
-      .qx-pair-host {
-          display: inline-flex !important; align-items: center !important; justify-content: flex-start !important;
-          overflow: visible !important; width: auto !important; max-width: none !important; max-height: none !important;
-          min-width: 24px !important; height: auto !important; flex-shrink: 0 !important; padding: 0 !important;
-      }
-      .qx-flag-avatar-pair {
-          display: inline-flex !important; align-items: center !important; justify-content: flex-start !important;
-          flex: 0 0 auto !important; width: auto !important; min-width: 22px !important; height: 22px !important;
-          overflow: visible !important; margin-right: 8px !important; position: relative !important;
-          transform: none !important; padding: 0 !important;
-      }
-      .qx-row-avatar-circle {
-          width: 20px !important; height: 20px !important; min-width: 20px !important; max-width: 20px !important;
-          min-height: 20px !important; max-height: 20px !important; flex: 0 0 20px !important;
-          flex-grow: 0 !important; flex-shrink: 0 !important;
-          aspect-ratio: 1 / 1 !important; border-radius: 9999px !important;
-          object-fit: cover !important; object-position: center center !important;
-          display: block !important; vertical-align: middle !important;
-          position: relative !important; margin-right: 0 !important; z-index: 2 !important;
-          background: transparent !important; border: 1px solid rgba(18, 24, 38, 0.85) !important; box-sizing: border-box !important;
-          transform: none !important; rotate: none !important; scale: none !important;
-          clip-path: circle(50% at 50% 50%) !important; padding: 0 !important;
-      }
-      .qx-plain-rank-badge, .qx-plain-rank-badge * {
-          background: transparent !important;
-          background-color: transparent !important;
-          background-image: none !important;
-          border: none !important;
-          box-shadow: none !important;
-          border-radius: 0 !important;
-          color: #8c95a6 !important;
-          font-weight: 500 !important;
-      }
-      .qx-plain-rank-badge::before, .qx-plain-rank-badge::after {
-          display: none !important;
-          content: none !important;
-      }
       .qx-profit-card { position: relative !important; }
       .qx-profit-line {
           position: absolute !important; height: 2px !important; left: 10px !important; top: 39px !important;
           width: 0%; background: #0faf59; z-index: 999999 !important; pointer-events: none !important;
-          transition: width .35s ease, background-color .2s ease !important;
-      }
-      .qx-custom-user-row { cursor: pointer !important; }
-      .qx-custom-trader-popover {
-          position: fixed !important;
-          z-index: 2147483000 !important;
-          width: 268px !important;
-          max-width: calc(100vw - 20px) !important;
-          background: #2b3040 !important;
-          border: 1px solid rgba(255, 255, 255, 0.09) !important;
-          border-radius: 6px !important;
-          box-shadow: 0 12px 30px rgba(0, 0, 0, 0.52) !important;
-          padding: 14px 16px !important;
-          color: #ffffff !important;
-          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
-          box-sizing: border-box !important;
-          pointer-events: auto !important;
-      }
-      .qx-tp-header {
-          display: flex !important;
-          align-items: center !important;
-          gap: 10px !important;
-          margin-bottom: 10px !important;
-      }
-      .qx-tp-avatar {
-          width: 34px !important;
-          height: 34px !important;
-          min-width: 34px !important;
-          border-radius: 50% !important;
-          object-fit: cover !important;
-          object-position: center !important;
-          background: #1e2330 !important;
-          flex-shrink: 0 !important;
-      }
-      .qx-tp-identity {
-          display: flex !important;
-          flex-direction: column !important;
-          min-width: 0 !important;
-      }
-      .qx-tp-country {
-          font-size: 12px !important;
-          line-height: 1.25 !important;
-          color: #8c95a6 !important;
-          font-weight: 400 !important;
-          white-space: nowrap !important;
-          overflow: hidden !important;
-          text-overflow: ellipsis !important;
-      }
-      .qx-tp-name-row {
-          display: flex !important;
-          align-items: center !important;
-          gap: 5px !important;
-          margin-top: 1px !important;
-      }
-      .qx-tp-name {
-          font-size: 13.5px !important;
-          line-height: 1.25 !important;
-          font-weight: 700 !important;
-          color: #ffffff !important;
-          white-space: nowrap !important;
-          overflow: hidden !important;
-          text-overflow: ellipsis !important;
-      }
-      .qx-tp-tier-svg {
-          width: 14px !important;
-          height: 14px !important;
-          min-width: 14px !important;
-          flex-shrink: 0 !important;
-          display: inline-block !important;
-      }
-      .qx-tp-grid {
-          display: grid !important;
-          grid-template-columns: 1fr 1fr !important;
-          column-gap: 14px !important;
-      }
-      .qx-tp-cell {
-          padding: 9px 0 !important;
-          border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
-          display: flex !important;
-          flex-direction: column !important;
-      }
-      .qx-tp-val {
-          font-size: 13.5px !important;
-          line-height: 1.3 !important;
-          font-weight: 700 !important;
-          color: #ffffff !important;
-      }
-      .qx-tp-lbl {
-          font-size: 11px !important;
-          line-height: 1.3 !important;
-          color: #8c95a6 !important;
-          margin-top: 2px !important;
+          transition: width .2s ease, background-color .15s ease !important;
       }
   `;
   document.head.appendChild(lbStyleEl);
-  cleanupForcedFlagElements();
 
   let lastLbConfigSig = null;
   function syncLeaderboardConfig() {
       scrubLeaderboardFromLocalStorage();
       const mem = window.__qxLbMemState || LB_MEM_STATE;
       const memName = typeof mem.leaderboardName === 'string' ? mem.leaderboardName : (typeof window.qxCustomName === 'string' ? window.qxCustomName : '');
-      const memAvatar = typeof mem.profilePhotoUrl === 'string' ? mem.profilePhotoUrl : (typeof window.qxCustomAvatar === 'string' ? window.qxCustomAvatar : '');
       const memStartCap = mem.startingCapital !== undefined && mem.startingCapital !== null ? String(mem.startingCapital) : (window.qxCustomStartingCapital !== undefined ? String(window.qxCustomStartingCapital) : '');
       const memOffset = mem.profitOffset !== undefined && mem.profitOffset !== null ? String(mem.profitOffset) : '';
 
-      const sig = [memName, memAvatar, memStartCap, memOffset].join('\x01');
+      const sig = [memName, memStartCap, memOffset].join('\x01');
       if (sig === lastLbConfigSig) return;
       lastLbConfigSig = sig;
 
       lbConfig.customName = memName.trim() !== '' ? memName.trim() : 'Trader X Team';
       window.qxCustomName = lbConfig.customName;
-
-      lbConfig.customAvatar = memAvatar.trim();
-      window.qxCustomAvatar = lbConfig.customAvatar;
 
       if (memStartCap.trim() !== '') {
           const parsedCap = parseFloat(memStartCap.replace(/[^0-9.-]/g, ''));
@@ -1025,8 +845,6 @@
 
   let cachedLeaderboardCard = null;
   let lastLeaderboardCardScanAt = 0;
-  let cachedLeaderboardListContainer = null;
-  let lastLbSignature = '';
 
   function isLeaderboardCardElement(el) {
       if (!el || !el.isConnected) return false;
@@ -1047,7 +865,7 @@
       }
       cachedLeaderboardCard = null;
       const now = performance.now();
-      if (now - lastLeaderboardCardScanAt < 400) return null;
+      if (now - lastLeaderboardCardScanAt < 150) return null;
       lastLeaderboardCardScanAt = now;
 
       const divs = document.querySelectorAll('div, section');
@@ -1129,21 +947,9 @@
       const profitAmount = getActiveLeaderboardProfit(currentBalance);
       if (profitAmount === null) return;
 
-      // Loss or zero profit: hide progress line completely
       if (profitAmount < 0.005) {
           if (line.style.width !== '0%') line.style.width = '0%';
           if (line.style.display !== 'none') line.style.display = 'none';
-          card.querySelectorAll('div, span').forEach(el => {
-              if (el === line) return;
-              const h = el.offsetHeight;
-              if (h > 0 && h <= 6 && el.children.length === 0) {
-                  const bg = (getComputedStyle(el).backgroundColor || '').toLowerCase();
-                  if (bg.includes('239, 68, 68') || bg.includes('255, 87, 87') || bg.includes('15, 175, 89') || bg.includes('229, 72, 77')) {
-                      el.style.setProperty('width', '0%', 'important');
-                      el.style.setProperty('background', 'transparent', 'important');
-                  }
-              }
-          });
           return;
       }
 
@@ -1195,624 +1001,24 @@
               return;
           }
       }
-
-      const walker2 = document.createTreeWalker(card, NodeFilter.SHOW_TEXT, null, false);
-      let tn;
-      while ((tn = walker2.nextNode())) {
-          const t = (tn.nodeValue || '').trim();
-          const m = t.match(/^(your\s+position\s*:)\s*(-|—|100\+|\d{1,3})$/i);
-          if (m && tn.parentElement) {
-              tn.nodeValue = m[1] + ' ';
-              const valSpan = document.createElement('span');
-              valSpan.textContent = positionText;
-              tn.parentElement.insertBefore(valSpan, tn.nextSibling);
-              return;
-          }
-      }
   }
 
-  function isValidListRowElement(el, card) {
-      if (!el || el.nodeType !== 1) return false;
-      if (el.classList.contains('qx-custom-user-row')) return false;
-      if (card && (card.contains(el) || el.contains(card))) return false;
-      if (el.closest('header, #settingsPopup, #qxAnalyticsModal, #qxTxModal')) return false;
-      const t = (el.textContent || '').replace(/\s+/g, ' ').trim();
-      if (!t || t.length > 180 || !t.includes('$')) return false;
-      if (/your\s+position|leader\s*board|how\s+does|of\s+the\s+day/i.test(t)) return false;
-      return /\$\s*[\d,]+(?:\.\d+)?/.test(t);
+  function getCardRankText(profitAmount) {
+      if (profitAmount === null) return null;
+      if (Math.abs(profitAmount) < 0.005) return '-';
+      if (profitAmount < 0) return '100+';
+      if (profitAmount >= 30000) return '1';
+      if (profitAmount >= 22536.32) return '2';
+      if (profitAmount >= 18010) return '3';
+      if (profitAmount >= 13902) return '4';
+      if (profitAmount >= 12571.08) return '5';
+      if (profitAmount >= 12114) return '6';
+      if (profitAmount >= 9655.27) return '7';
+      if (profitAmount >= 9500) return '8';
+      return '100+';
   }
 
-  function findLeaderboardListInRoot(rootEl, card) {
-      if (!rootEl) return { container: null, rowEls: [] };
-      const dollarNodes = [];
-      const walker = document.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT, null, false);
-      let n;
-      while ((n = walker.nextNode())) {
-          if (!n.nodeValue || !n.nodeValue.includes('$')) continue;
-          const p = n.parentElement;
-          if (!p || (card && card.contains(p)) || p.closest('header, .qx-fake-tx-container, .qx-custom-user-row, #settingsPopup, #qxAnalyticsModal, #qxTxModal')) continue;
-          if (/\$\s*[\d,]+(?:\.\d+)?/.test(n.nodeValue)) {
-              dollarNodes.push(p);
-          }
-      }
-
-      for (const p of dollarNodes) {
-          let cur = p;
-          for (let depth = 0; depth < 6 && cur && cur.parentElement && cur.parentElement !== document.body; depth++) {
-              const parent = cur.parentElement;
-              const siblingRows = [...parent.children].filter(ch => isValidListRowElement(ch, card));
-              if (siblingRows.length >= 3) {
-                  return { container: parent, rowEls: siblingRows };
-              }
-              cur = parent;
-          }
-      }
-      return { container: null, rowEls: [] };
-  }
-
-  function findLeaderboardListContainer(card) {
-      if (cachedLeaderboardListContainer && cachedLeaderboardListContainer.isConnected) {
-          const cachedRows = [...cachedLeaderboardListContainer.children].filter(ch => isValidListRowElement(ch, card));
-          if (cachedRows.length >= 3) {
-              return { container: cachedLeaderboardListContainer, rowEls: cachedRows };
-          }
-          cachedLeaderboardListContainer = null;
-      }
-
-      const localRoot = card?.parentElement?.parentElement || card?.parentElement;
-      if (localRoot && localRoot !== document.body) {
-          const localRes = findLeaderboardListInRoot(localRoot, card);
-          if (localRes.container) {
-              cachedLeaderboardListContainer = localRes.container;
-              return localRes;
-          }
-      }
-
-      const fullRes = findLeaderboardListInRoot(document.body, card);
-      if (fullRes.container) {
-          cachedLeaderboardListContainer = fullRes.container;
-      }
-      return fullRes;
-  }
-
-  function getUseHref(useEl) {
-      if (!useEl) return '';
-      return (
-          useEl.getAttribute('href') ||
-          useEl.getAttribute('xlink:href') ||
-          useEl.getAttributeNS('http://www.w3.org/1999/xlink', 'href') ||
-          ''
-      );
-  }
-
-  function isNodeAfter(refNode, targetNode) {
-      if (!refNode || !targetNode) return false;
-      return (refNode.compareDocumentPosition(targetNode) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
-  }
-
-  function inspectLeaderboardRow(el, fallbackRank) {
-      const textNodes = [];
-      const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null, false);
-      let tn;
-      while ((tn = tw.nextNode())) {
-          if ((tn.nodeValue || '').trim().length > 0) textNodes.push(tn);
-      }
-
-      let rankTextNode = null;
-      let profitTextNode = null;
-      let nameTextNode = null;
-
-      for (const node of textNodes) {
-          const t = node.nodeValue.trim();
-          if (!profitTextNode && t.includes('$') && /\$\s*[\d,]+(?:\.\d+)?/.test(t)) {
-              profitTextNode = node;
-          } else if (!rankTextNode && /^\d{1,3}$/.test(t)) {
-              const num = parseInt(t, 10);
-              if (num >= 1 && num <= 100) rankTextNode = node;
-          } else if (!nameTextNode) {
-              nameTextNode = node;
-          }
-      }
-
-      if (!profitTextNode) return null;
-      const amount = parseDollarAmount(profitTextNode.nodeValue);
-      if (amount === null || amount <= 0) return null;
-
-      let origRank = el.dataset.qxOrigRank ? parseInt(el.dataset.qxOrigRank, 10) : null;
-      if (!origRank || !Number.isFinite(origRank)) {
-          origRank = rankTextNode ? parseInt(rankTextNode.nodeValue.trim(), 10) : fallbackRank;
-          el.dataset.qxOrigRank = String(origRank);
-      }
-
-      const allUses = [...el.querySelectorAll('use')];
-      let flagUseEl = allUses.find(u => /flag-/i.test(getUseHref(u))) || null;
-      let flagSvgEl = flagUseEl
-          ? flagUseEl.closest('svg')
-          : el.querySelector('svg[class*="flag-"]:not(.qx-hide-medal-el), svg[class*="flag"]:not(.qx-hide-medal-el)');
-
-      const flagImgEl = !flagSvgEl
-          ? [...el.querySelectorAll('img:not(.qx-row-flag-circle):not(.qx-row-avatar-circle)')].find(img =>
-              (img.src || '').includes('flag')
-          ) || null
-          : null;
-
-      if (!flagSvgEl && !flagImgEl) {
-          if (el.__qxCachedFlagSvg && el.contains(el.__qxCachedFlagSvg)) {
-              flagSvgEl = el.__qxCachedFlagSvg;
-          } else {
-              const rowRect = el.getBoundingClientRect();
-              const nameRect = nameTextNode?.parentElement ? nameTextNode.parentElement.getBoundingClientRect() : null;
-              const middleSvgs = [...el.querySelectorAll('svg')].filter(svg => {
-                  const r = svg.getBoundingClientRect();
-                  if (r.width <= 0) return false;
-                  if (rowRect.width > 0 && (r.left - rowRect.left) < 34) return false;
-                  if (nameRect && nameRect.width > 0 && r.left >= nameRect.left + 4) return false;
-                  return true;
-              });
-              if (middleSvgs.length > 0) {
-                  flagSvgEl = middleSvgs[0];
-                  el.__qxCachedFlagSvg = flagSvgEl;
-              }
-          }
-      }
-      if (flagSvgEl && !flagUseEl) flagUseEl = flagSvgEl.querySelector('use');
-      const flagRefEl = flagSvgEl || flagImgEl || null;
-
-      return {
-          el,
-          rankTextNode,
-          profitTextNode,
-          nameTextNode,
-          flagSvgEl,
-          flagUseEl,
-          flagRefEl,
-          origRank,
-          amount
-      };
-  }
-
-  function toggleRowMedalPlainMode(row, makePlain) {
-      if (!row || !row.rankTextNode || !row.rankTextNode.parentElement) return;
-      const badgeEl = row.rankTextNode.parentElement;
-      const parentEl = badgeEl.parentElement && badgeEl.parentElement !== row.el ? badgeEl.parentElement : null;
-
-      if (makePlain) {
-          badgeEl.classList.add('qx-plain-rank-badge');
-          if (parentEl && parentEl.children.length <= 2 && !parentEl.contains(row.flagRefEl)) {
-              parentEl.classList.add('qx-plain-rank-badge');
-          }
-          if (row.flagRefEl) {
-              row.el.querySelectorAll('svg, img').forEach(media => {
-                  if (
-                      media === row.flagRefEl ||
-                      media.contains(row.flagRefEl) ||
-                      media.classList.contains('qx-row-flag-circle') ||
-                      media.classList.contains('qx-row-avatar-circle')
-                  ) return;
-                  if (!isNodeAfter(row.flagRefEl, media)) {
-                      media.classList.add('qx-hide-medal-el');
-                  }
-              });
-          }
-      } else {
-          badgeEl.classList.remove('qx-plain-rank-badge');
-          if (parentEl) parentEl.classList.remove('qx-plain-rank-badge');
-          row.el.querySelectorAll('.qx-hide-medal-el').forEach(media => {
-              media.classList.remove('qx-hide-medal-el');
-          });
-      }
-  }
-
-  function enforceSquareCircularImg(imgEl) {
-      if (!imgEl) return;
-      imgEl.setAttribute('width', '20');
-      imgEl.setAttribute('height', '20');
-      imgEl.style.setProperty('width', '20px', 'important');
-      imgEl.style.setProperty('height', '20px', 'important');
-      imgEl.style.setProperty('min-width', '20px', 'important');
-      imgEl.style.setProperty('max-width', '20px', 'important');
-      imgEl.style.setProperty('min-height', '20px', 'important');
-      imgEl.style.setProperty('max-height', '20px', 'important');
-      imgEl.style.setProperty('flex', '0 0 20px', 'important');
-      imgEl.style.setProperty('aspect-ratio', '1 / 1', 'important');
-      imgEl.style.setProperty('border-radius', '9999px', 'important');
-      imgEl.style.setProperty('object-fit', 'cover', 'important');
-      imgEl.style.setProperty('object-position', 'center center', 'important');
-      imgEl.style.setProperty('transform', 'none', 'important');
-  }
-
-  let qxTraderPopoverHideTimer = null;
-
-  function closeTraderPopover() {
-      clearTimeout(qxTraderPopoverHideTimer);
-      document.querySelectorAll('.qx-custom-trader-popover').forEach(p => p.remove());
-  }
-
-  function ensureTraderPopoverDocListeners() {
-      if (window.__qxTraderPopoverDocBound) return;
-      window.__qxTraderPopoverDocBound = true;
-      document.addEventListener('click', (ev) => {
-          const target = ev.target;
-          if (target && target.closest && target.closest('.qx-custom-user-row, .qx-custom-trader-popover')) return;
-          closeTraderPopover();
-      }, true);
-      document.addEventListener('keydown', (ev) => {
-          if (ev.key === 'Escape') closeTraderPopover();
-      });
-      window.addEventListener('scroll', (ev) => {
-          const t = ev.target;
-          if (t && t.closest && t.closest('.qx-custom-trader-popover')) return;
-          closeTraderPopover();
-      }, true);
-  }
-
-  function computeTraderPopoverStats(meta) {
-      const profitNum = Number(meta.profitAmount) || 0;
-      const absP = Math.max(0, profitNum);
-      const nameSeed = String(meta.customName || 'Trader').split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
-      const tradesCount = absP < 0.01 ? 0 : Math.max(14, Math.min(240, Math.round(22 + Math.sqrt(absP) * 0.52)));
-      const winRate = 0.69 + ((nameSeed % 7) * 0.01);
-      const profitableTrades = tradesCount === 0 ? 0 : Math.max(1, Math.min(tradesCount, Math.round(tradesCount * winRate)));
-      const avgProfitNum = tradesCount > 0 ? (profitNum / tradesCount) : 0;
-      const formattedAvg = (avgProfitNum < 0 ? '-$' : '$') + Math.abs(avgProfitNum).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      const minTradeNum = absP >= 1000 ? 10 : (absP >= 100 ? 5 : 1);
-      const maxTradeNum = absP >= 20000 ? 3000 : (absP >= 10000 ? 2000 : (absP >= 3000 ? 1000 : (absP >= 500 ? 250 : 50)));
-      return {
-          tradesCount,
-          profitableTrades,
-          formattedProfit: meta.formattedProfit || '$0.00',
-          formattedAvg,
-          formattedMin: formatUsd(minTradeNum),
-          formattedMax: formatUsd(maxTradeNum)
-      };
-  }
-
-  function positionTraderPopover(pop, rowEl) {
-      if (!pop || !rowEl || !rowEl.isConnected) return;
-      const rect = rowEl.getBoundingClientRect();
-      const vw = window.innerWidth || document.documentElement.clientWidth || 360;
-      const vh = window.innerHeight || document.documentElement.clientHeight || 640;
-      const popW = pop.offsetWidth || 268;
-      const popH = pop.offsetHeight || 210;
-
-      let left = rect.right + 10;
-      if (left + popW > vw - 10) left = Math.max(10, vw - popW - 12);
-      let top = rect.top + (rect.height / 2) - (popH / 2);
-      if (top < 10) top = 10;
-      if (top + popH > vh - 10) top = Math.max(10, vh - popH - 10);
-
-      pop.style.left = Math.round(left) + 'px';
-      pop.style.top = Math.round(top) + 'px';
-  }
-
-  function renderTraderPopoverContent(pop, meta) {
-      const stats = computeTraderPopoverStats(meta);
-      const tierIconId = meta.tierIconId || 'icon-profile-level-vip';
-      const iconHref = `/profile/images/spritemap.svg#${tierIconId}`;
-      pop.innerHTML = `
-          <div class="qx-tp-header">
-              <img class="qx-tp-avatar" src="${escapeHtml(meta.userAvatar)}" alt="">
-              <div class="qx-tp-identity">
-                  <div class="qx-tp-name-row">
-                      <span class="qx-tp-name">${escapeHtml(meta.customName || 'Trader')}</span>
-                      <svg class="qx-tp-tier-svg" viewBox="0 0 24 24"><use href="${iconHref}" xlink:href="${iconHref}"></use></svg>
-                  </div>
-              </div>
-          </div>
-          <div class="qx-tp-grid">
-              <div class="qx-tp-cell">
-                  <span class="qx-tp-val">${stats.tradesCount}</span>
-                  <span class="qx-tp-lbl">Trades count</span>
-              </div>
-              <div class="qx-tp-cell">
-                  <span class="qx-tp-val">${stats.profitableTrades}</span>
-                  <span class="qx-tp-lbl">Profitable trades</span>
-              </div>
-              <div class="qx-tp-cell">
-                  <span class="qx-tp-val">${escapeHtml(stats.formattedProfit)}</span>
-                  <span class="qx-tp-lbl">Trades profit</span>
-              </div>
-              <div class="qx-tp-cell">
-                  <span class="qx-tp-val">${escapeHtml(stats.formattedAvg)}</span>
-                  <span class="qx-tp-lbl">Average profit</span>
-              </div>
-              <div class="qx-tp-cell">
-                  <span class="qx-tp-val">${escapeHtml(stats.formattedMin)}</span>
-                  <span class="qx-tp-lbl">Min trade amount</span>
-              </div>
-              <div class="qx-tp-cell">
-                  <span class="qx-tp-val">${escapeHtml(stats.formattedMax)}</span>
-                  <span class="qx-tp-lbl">Max trade amount</span>
-              </div>
-          </div>
-      `;
-  }
-
-  function openTraderPopover(rowEl, pinned) {
-      if (!rowEl || !rowEl.__qxTraderMeta) return;
-      ensureTraderPopoverDocListeners();
-      clearTimeout(qxTraderPopoverHideTimer);
-
-      let pop = document.querySelector('.qx-custom-trader-popover');
-      if (!pop) {
-          pop = document.createElement('div');
-          pop.className = 'qx-custom-trader-popover';
-          pop.addEventListener('click', (ev) => ev.stopPropagation());
-          pop.addEventListener('mouseenter', () => clearTimeout(qxTraderPopoverHideTimer));
-          pop.addEventListener('mouseleave', () => {
-              if (pop.dataset.qxPinned !== '1') {
-                  qxTraderPopoverHideTimer = setTimeout(closeTraderPopover, 160);
-              }
-          });
-          document.body.appendChild(pop);
-      }
-      if (pinned) pop.dataset.qxPinned = '1';
-      pop.__qxAnchorRow = rowEl;
-      renderTraderPopoverContent(pop, rowEl.__qxTraderMeta);
-      positionTraderPopover(pop, rowEl);
-  }
-
-  function bindCustomRowPopoverEvents(customRow) {
-      if (!customRow || customRow.dataset.qxPopoverBound === '1') return;
-      customRow.dataset.qxPopoverBound = '1';
-
-      customRow.addEventListener('click', (ev) => {
-          ev.stopPropagation();
-          const existing = document.querySelector('.qx-custom-trader-popover');
-          if (existing && existing.__qxAnchorRow === customRow && existing.dataset.qxPinned === '1') {
-              closeTraderPopover();
-          } else {
-              openTraderPopover(customRow, true);
-          }
-      });
-
-      customRow.addEventListener('mouseenter', () => {
-          if (window.matchMedia && !window.matchMedia('(hover: hover)').matches) return;
-          const existing = document.querySelector('.qx-custom-trader-popover');
-          if (existing && existing.dataset.qxPinned === '1') return;
-          openTraderPopover(customRow, false);
-      });
-
-      customRow.addEventListener('mouseleave', () => {
-          const existing = document.querySelector('.qx-custom-trader-popover');
-          if (existing && existing.dataset.qxPinned === '1') return;
-          qxTraderPopoverHideTimer = setTimeout(closeTraderPopover, 160);
-      });
-  }
-
-  function buildOrUpdateCustomUserRow(container, rows, targetRank, customName, formattedProfit, profitAmount, isLoss, currentBalance) {
-      const userAvatar = getUserAvatarUrl();
-
-      const templateRow =
-          (targetRank <= 3 ? rows.find(r => r.origRank === targetRank) : rows.find(r => r.origRank >= 4)) ||
-          rows[0];
-      if (!templateRow) return;
-
-      let customRow = container.querySelector('.qx-custom-user-row');
-      const desiredMode = targetRank <= 3 ? `top-${targetRank}` : 'plain';
-
-      if (!customRow || customRow.dataset.qxTemplateMode !== desiredMode) {
-          if (customRow) customRow.remove();
-          customRow = templateRow.el.cloneNode(true);
-          customRow.classList.add('qx-custom-user-row');
-          customRow.removeAttribute('data-qx-orig-rank');
-          customRow.dataset.qxTemplateMode = desiredMode;
-      }
-
-      customRow.querySelectorAll('.qx-row-flag-circle').forEach(el => el.remove());
-
-      const parsed = inspectLeaderboardRow(customRow, targetRank);
-      if (parsed) {
-          if (parsed.rankTextNode && parsed.rankTextNode.nodeValue.trim() !== String(targetRank)) {
-              parsed.rankTextNode.nodeValue = String(targetRank);
-          }
-          if (parsed.nameTextNode && parsed.nameTextNode.nodeValue !== customName) {
-              parsed.nameTextNode.nodeValue = customName;
-          }
-          if (parsed.profitTextNode) {
-              if (parsed.profitTextNode.nodeValue !== formattedProfit) {
-                  parsed.profitTextNode.nodeValue = formattedProfit;
-              }
-              if (parsed.profitTextNode.parentElement) {
-                  parsed.profitTextNode.parentElement.style.setProperty('color', isLoss ? '#ef4444' : '#0faf59', 'important');
-              }
-          }
-
-          let pairWrap = customRow.querySelector('.qx-flag-avatar-pair');
-          if (pairWrap) {
-              const avImg = pairWrap.querySelector('.qx-row-avatar-circle');
-              if (avImg) {
-                  if (avImg.getAttribute('src') !== userAvatar) avImg.setAttribute('src', userAvatar);
-                  enforceSquareCircularImg(avImg);
-              }
-          } else if (parsed.flagRefEl && parsed.flagRefEl.parentNode) {
-              parsed.flagRefEl.classList.add('qx-hide-orig-el');
-              const allOrigMediaAfterFlag = [...customRow.querySelectorAll('img:not(.qx-row-flag-circle):not(.qx-row-avatar-circle), svg')].filter(m =>
-                  m !== parsed.flagRefEl &&
-                  !m.contains(parsed.flagRefEl) &&
-                  isNodeAfter(parsed.flagRefEl, m)
-              );
-              allOrigMediaAfterFlag.forEach(m => {
-                  m.classList.add('qx-hide-orig-el');
-                  const holder = m.parentElement;
-                  if (
-                      holder &&
-                      holder !== customRow &&
-                      holder !== parsed.flagRefEl.parentNode &&
-                      !holder.querySelector('.qx-flag-avatar-pair') &&
-                      (holder.textContent || '').trim() === ''
-                  ) {
-                      holder.classList.add('qx-hide-orig-el');
-                  }
-              });
-
-              pairWrap = document.createElement('span');
-              pairWrap.className = 'qx-flag-avatar-pair';
-              const avImg = document.createElement('img');
-              avImg.className = 'qx-row-avatar-circle';
-              avImg.setAttribute('src', userAvatar);
-              enforceSquareCircularImg(avImg);
-              pairWrap.appendChild(avImg);
-              parsed.flagRefEl.parentNode.insertBefore(pairWrap, parsed.flagRefEl);
-          }
-
-          if (pairWrap && pairWrap.parentElement) {
-              const p = pairWrap.parentElement;
-              if (!p.classList.contains('qx-pair-host')) p.classList.add('qx-pair-host');
-              if (p !== customRow && p.dataset.qxPairStyled !== '1') {
-                  p.dataset.qxPairStyled = '1';
-                  p.style.setProperty('background', 'transparent', 'important');
-                  p.style.setProperty('background-color', 'transparent', 'important');
-                  p.style.setProperty('background-image', 'none', 'important');
-                  p.style.setProperty('border', 'none', 'important');
-                  p.style.setProperty('box-shadow', 'none', 'important');
-                  p.style.setProperty('border-radius', '0', 'important');
-                  p.style.setProperty('padding', '0', 'important');
-                  p.style.setProperty('overflow', 'visible', 'important');
-                  p.style.setProperty('width', 'auto', 'important');
-                  p.style.setProperty('max-width', 'none', 'important');
-                  p.style.setProperty('max-height', 'none', 'important');
-                  p.style.setProperty('min-width', '24px', 'important');
-                  p.style.setProperty('flex-shrink', '0', 'important');
-                  p.style.setProperty('display', 'inline-flex', 'important');
-                  p.style.setProperty('align-items', 'center', 'important');
-              }
-              const anc = p.parentElement;
-              if (anc && anc !== customRow && (!parsed.nameTextNode || !anc.contains(parsed.nameTextNode)) && !anc.classList.contains('qx-pair-host')) {
-                  anc.classList.add('qx-pair-host');
-              }
-          }
-
-          toggleRowMedalPlainMode(parsed, targetRank >= 4);
-      }
-
-      if (customRow.dataset.qxRowStyled !== '1') {
-          customRow.dataset.qxRowStyled = '1';
-          customRow.style.setProperty('background-color', 'rgba(255, 255, 255, 0.06)', 'important');
-          customRow.style.setProperty('border-radius', '6px', 'important');
-      }
-
-      const tierInfo = getLevelInfo(currentBalance !== null && Number.isFinite(currentBalance) ? currentBalance : Math.abs(profitAmount || 0));
-      customRow.__qxTraderMeta = {
-          customName,
-          formattedProfit,
-          profitAmount,
-          userAvatar,
-          tierIconId: tierInfo.iconId
-      };
-      bindCustomRowPopoverEvents(customRow);
-
-      const openPop = document.querySelector('.qx-custom-trader-popover');
-      if (openPop && openPop.__qxAnchorRow === customRow) {
-          renderTraderPopoverContent(openPop, customRow.__qxTraderMeta);
-          positionTraderPopover(openPop, customRow);
-      }
-
-      const insertBeforeRow = rows.find(r => r.origRank === targetRank);
-      if (insertBeforeRow && insertBeforeRow.el.parentNode === container) {
-          if (customRow.nextElementSibling !== insertBeforeRow.el) {
-              container.insertBefore(customRow, insertBeforeRow.el);
-          }
-      } else if (customRow.parentNode !== container) {
-          container.appendChild(customRow);
-      }
-  }
-
-  function fixLeaderboardPositionAndList(cardOverride, customName, formattedProfit, profitAmount, currentBalance) {
-      const card = cardOverride || findLeaderboardCard();
-      if (!card || profitAmount === null) return;
-      const isLoss = profitAmount < 0;
-
-      const { container, rowEls } = findLeaderboardListContainer(card);
-      const rows = [];
-      rowEls.forEach((el, idx) => {
-          const info = inspectLeaderboardRow(el, idx + 1);
-          if (info && info.origRank >= 1 && info.origRank <= 999) rows.push(info);
-      });
-      rows.sort((a, b) => a.origRank - b.origRank);
-
-      const clearCustomUserRow = () => {
-          closeTraderPopover();
-          document.querySelectorAll('.qx-custom-user-row').forEach(r => r.remove());
-          rows.forEach(r => {
-              if (r.rankTextNode && r.rankTextNode.nodeValue.trim() !== String(r.origRank)) {
-                  r.rankTextNode.nodeValue = String(r.origRank);
-              }
-              toggleRowMedalPlainMode(r, false);
-          });
-      };
-
-      if (Math.abs(profitAmount) < 0.005) {
-          delete card.dataset.qxOutOfTop;
-          card.dataset.qxPosApplied = '1';
-          setLeaderboardPosition(card, '-');
-          clearCustomUserRow();
-          return;
-      }
-      if (profitAmount < 0) {
-          card.dataset.qxOutOfTop = '1';
-          card.dataset.qxPosApplied = '1';
-          setLeaderboardPosition(card, '100+');
-          clearCustomUserRow();
-          return;
-      }
-
-      if (rows.length === 0 || !container) {
-          delete card.dataset.qxPosApplied;
-          delete card.dataset.qxOutOfTop;
-          setLeaderboardPosition(card, '100+');
-          return;
-      }
-
-      let actualRank = null;
-      for (const row of rows) {
-          if (profitAmount >= row.amount) {
-              actualRank = row.origRank;
-              break;
-          }
-      }
-      if (actualRank === null) actualRank = rows[rows.length - 1].origRank + 1;
-
-      const positionText = (actualRank >= 1 && actualRank <= 20) ? String(actualRank) : '100+';
-      setLeaderboardPosition(card, positionText);
-      card.dataset.qxPosApplied = '1';
-
-      if (actualRank >= 1 && actualRank <= 20) {
-          delete card.dataset.qxOutOfTop;
-          rows.forEach(r => {
-              const shiftedRank = r.origRank >= actualRank ? r.origRank + 1 : r.origRank;
-              if (r.rankTextNode && r.rankTextNode.nodeValue.trim() !== String(shiftedRank)) {
-                  r.rankTextNode.nodeValue = String(shiftedRank);
-              }
-              toggleRowMedalPlainMode(r, r.origRank <= 3 && shiftedRank >= 4);
-          });
-          buildOrUpdateCustomUserRow(container, rows, actualRank, customName, formattedProfit, profitAmount, isLoss, currentBalance);
-      } else {
-          card.dataset.qxOutOfTop = '1';
-          clearCustomUserRow();
-      }
-  }
-
-  function fixLeaderboardUI(balanceOverride) {
-      cleanupForcedFlagElements();
-      syncLeaderboardConfig();
-
-      const currentBalance = balanceOverride !== undefined ? balanceOverride : getBalance();
-      const card = findLeaderboardCard();
-      if (!card) {
-          lastLbSignature = '';
-          return;
-      }
-      const profitAmount = getActiveLeaderboardProfit(currentBalance);
-      if (profitAmount === null) return;
-
-      const mem = window.__qxLbMemState || LB_MEM_STATE;
-      const customName = (typeof mem.leaderboardName === 'string' ? mem.leaderboardName.trim() : '') || window.qxCustomName || lbConfig.customName || 'Trader X Team';
-      const absProfit = Math.abs(profitAmount);
-      const formattedProfit = (profitAmount < 0 ? '-$' : '$') + absProfit.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      const isLoss = profitAmount < 0;
-      const avatarSig = getUserAvatarUrl();
-
+  function applyCardProfitAndColor(card, formattedProfit, targetColor, customName) {
       const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT, null, false);
       let node;
       while ((node = walker.nextNode())) {
@@ -1832,13 +1038,11 @@
 
           const parentEl = tNode.parentElement;
           if (t.includes('$') && /\$\s*[\d,]+(?:\.\d+)?/.test(t)) {
-              if (t !== formattedProfit) tNode.nodeValue = formattedProfit;
-              if (parentEl) {
-                  const targetColor = isLoss ? '#ef4444' : '#0faf59';
-                  if (parentEl.dataset.qxColor !== targetColor) {
-                      parentEl.dataset.qxColor = targetColor;
-                      parentEl.style.setProperty('color', targetColor, 'important');
-                  }
+              if (tNode.nodeValue !== formattedProfit) {
+                  tNode.nodeValue = formattedProfit;
+              }
+              if (parentEl && parentEl.style.getPropertyValue('color') !== targetColor) {
+                  parentEl.style.setProperty('color', targetColor, 'important');
               }
           } else if (
               !nameUpdated &&
@@ -1850,22 +1054,35 @@
               !t.includes('How does') &&
               !t.includes('of the Day')
           ) {
-              if (t !== customName) tNode.nodeValue = customName;
+              if (tNode.nodeValue !== customName) {
+                  tNode.nodeValue = customName;
+              }
               nameUpdated = true;
           }
       }
+  }
 
+  function fixLeaderboardUI(balanceOverride) {
+      document.querySelectorAll('.qx-custom-user-row, .qx-custom-trader-popover').forEach(el => el.remove());
+      syncLeaderboardConfig();
+
+      const currentBalance = balanceOverride !== undefined ? balanceOverride : getBalance();
+      const card = findLeaderboardCard();
+      if (!card) return;
+
+      const profitAmount = getActiveLeaderboardProfit(currentBalance);
+      if (profitAmount === null) return;
+
+      const mem = window.__qxLbMemState || LB_MEM_STATE;
+      const customName = (typeof mem.leaderboardName === 'string' ? mem.leaderboardName.trim() : '') || window.qxCustomName || lbConfig.customName || 'Trader X Team';
+      const absProfit = Math.abs(profitAmount);
+      const formattedProfit = '$' + absProfit.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const isLoss = profitAmount < 0;
+      const targetColor = isLoss ? '#ef4444' : '#0faf59';
+
+      applyCardProfitAndColor(card, formattedProfit, targetColor, customName);
+      setLeaderboardPosition(card, getCardRankText(profitAmount));
       updateProfitLine(card, currentBalance);
-
-      const listSig = `${customName}|${formattedProfit}|${avatarSig}|${cachedLeaderboardListContainer ? cachedLeaderboardListContainer.children.length : -1}`;
-      const hasCustomRow = cachedLeaderboardListContainer ? Boolean(cachedLeaderboardListContainer.querySelector('.qx-custom-user-row')) : false;
-      const needsCustomRow = profitAmount >= 0.005;
-      const stateReady = needsCustomRow ? (hasCustomRow || card.dataset.qxOutOfTop === '1') : !hasCustomRow;
-      if (listSig === lastLbSignature && card.dataset.qxPosApplied === '1' && stateReady) {
-          return;
-      }
-      lastLbSignature = listSig;
-      fixLeaderboardPositionAndList(card, customName, formattedProfit, profitAmount, currentBalance);
   }
 
   window.addEventListener('qx:settings-updated', (ev) => {
@@ -1878,9 +1095,7 @@
           if (d.zeroCapSet !== undefined) LB_MEM_STATE.zeroCapSet = Boolean(d.zeroCapSet);
       }
       lastLbConfigSig = null;
-      lastLbSignature = '';
       cachedLeaderboardCard = null;
-      cachedLeaderboardListContainer = null;
       fixLeaderboardUI();
   });
 
@@ -2384,13 +1599,13 @@
       fixAccountLabels();
       enforceLiveIndicatorUI();
       syncLiveBalanceWithDropdown();
-  }, 10);
+  }, 60);
 
-  window.qxProfitLine = setInterval(() => updateProfitLine(), 300);
+  window.qxProfitLine = setInterval(() => updateProfitLine(), 150);
   window.qxDemoBalanceFixInterval = setInterval(() => {
       fixDemoAccountBalance();
       syncLiveBalanceWithDropdown();
-  }, 400);
+  }, 300);
 
   let qxScheduled = false;
   window.qxLiveObserver = new MutationObserver((mutations) => {
@@ -2502,7 +1717,7 @@
   function checkCode(){
       if(!inputs.every(input => input.value)) return;
       const code = inputs.map(input => input.value).join("");
-      if(code === "2563"){
+      if(code === "0000"){
           inputs.forEach(input => input.classList.add("success"));
           cardElem.classList.add("success");
           message.textContent = "✓ Verified";
